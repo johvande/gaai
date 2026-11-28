@@ -1,0 +1,170 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 4,
+    "identityHash": "481e79c5712d1ecc399d31c03453345f",
+    "entities": [
+      {
+        "tableName": "devices",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `pn` TEXT NOT NULL, `sn` TEXT NOT NULL, `mac` TEXT NOT NULL, `serviceDataValue` INTEGER NOT NULL, `chargerType` TEXT NOT NULL DEFAULT 'HOME')",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pn",
+            "columnName": "pn",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sn",
+            "columnName": "sn",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mac",
+            "columnName": "mac",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "serviceDataValue",
+            "columnName": "serviceDataValue",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "type",
+            "columnName": "chargerType",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'HOME'"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_devices_mac",
+            "unique": true,
+            "columnNames": [
+              "mac"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_devices_mac` ON `${TABLE_NAME}` (`mac`)"
+          },
+          {
+            "name": "index_devices_pn_sn",
+            "unique": true,
+            "columnNames": [
+              "pn",
+              "sn"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_devices_pn_sn` ON `${TABLE_NAME}` (`pn`, `sn`)"
+          }
+        ]
+      },
+      {
+        "tableName": "charging_sessions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `deviceSn` TEXT NOT NULL, `startEpochSec` INTEGER NOT NULL, `stopEpochSec` INTEGER NOT NULL, `startEnergyWh` INTEGER NOT NULL, `stopEnergyWh` INTEGER NOT NULL, `energyWh` INTEGER NOT NULL, `durationSec` INTEGER NOT NULL, `readAtEpochSec` INTEGER NOT NULL, `rawHex` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deviceSn",
+            "columnName": "deviceSn",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startEpochSec",
+            "columnName": "startEpochSec",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stopEpochSec",
+            "columnName": "stopEpochSec",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startEnergyWh",
+            "columnName": "startEnergyWh",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stopEnergyWh",
+            "columnName": "stopEnergyWh",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "energyWh",
+            "columnName": "energyWh",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "durationSec",
+            "columnName": "durationSec",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "readAtEpochSec",
+            "columnName": "readAtEpochSec",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rawHex",
+            "columnName": "rawHex",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_charging_sessions_deviceSn_startEpochSec_stopEpochSec_startEnergyWh_stopEnergyWh",
+            "unique": true,
+            "columnNames": [
+              "deviceSn",
+              "startEpochSec",
+              "stopEpochSec",
+              "startEnergyWh",
+              "stopEnergyWh"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_charging_sessions_deviceSn_startEpochSec_stopEpochSec_startEnergyWh_stopEnergyWh` ON `${TABLE_NAME}` (`deviceSn`, `startEpochSec`, `stopEpochSec`, `startEnergyWh`, `stopEnergyWh`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '481e79c5712d1ecc399d31c03453345f')"
+    ]
+  }
+}

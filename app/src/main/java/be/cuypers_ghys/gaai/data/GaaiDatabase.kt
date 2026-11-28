@@ -12,6 +12,8 @@
  *
  * You should have received a copy of the GNU Affero General Public License along with this program.
  * If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Modified 2026 by Johan Vandewalle: version 4 auto-migration for charging_sessions.
  */
 
 package be.cuypers_ghys.gaai.data
@@ -29,13 +31,23 @@ import androidx.room.RoomDatabase
  *
  * @author Frank HJ Cuypers
  */
-@Database(entities = [Device::class], version = 3, autoMigrations = [AutoMigration(from = 2, to = 3)])
+@Database(
+  entities = [Device::class, ChargingSession::class],
+  version = 4,
+  exportSchema = true,
+  autoMigrations = [
+    AutoMigration(from = 2, to = 3),
+    AutoMigration(from = 3, to = 4)
+  ]
+)
 abstract class GaaiDatabase : RoomDatabase() {
 
   /**
    * @return The Data Access Object (DAO) for accessing the [Device] table in the database.
    */
   abstract fun deviceDao(): DeviceDao
+
+  abstract fun chargingSessionDao(): ChargingSessionDao
 
   companion object {
     @Volatile
