@@ -12,6 +12,8 @@
  *
  * You should have received a copy of the GNU Affero General Public License along with this program.
  * If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Modified 2026 by Johan Vandewalle: persist CDR records via CdrRecordIngest before acknowledging.
  */
 
 package be.cuypers_ghys.gaai.ui.device
@@ -38,6 +40,9 @@ import be.cuypers_ghys.gaai.data.ChargingCarData
 import be.cuypers_ghys.gaai.data.ChargingCarDataParser
 import be.cuypers_ghys.gaai.data.ChargingGridData
 import be.cuypers_ghys.gaai.data.ChargingGridDataParser
+import be.cuypers_ghys.gaai.data.ChargingSessionRepository
+import be.cuypers_ghys.gaai.data.CdrRecordIngest
+import be.cuypers_ghys.gaai.data.IngestResult
 import be.cuypers_ghys.gaai.data.ConfigData
 import be.cuypers_ghys.gaai.data.ConfigDataParserComposer
 import be.cuypers_ghys.gaai.data.ConfigDataParserComposer.getConfigVersion
@@ -145,6 +150,7 @@ fun DataByteArray.Companion.fromUShort(command: Int): DataByteArray {
  *  [AppViewModelProvider][be.cuypers_ghys.gaai.ui.AppViewModelProvider]
  * @param devicesRepository The [DevicesRepository] to use.
  * @param bleRepository The [BleRepository] to use.
+ * @param chargingSessionRepository The [ChargingSessionRepository] used to persist CDR records.
  * @constructor Called by [AppViewModelProvider][be.cuypers_ghys.gaai.ui.AppViewModelProvider].
  *
  * @author Frank HJ Cuypers
@@ -152,8 +158,11 @@ fun DataByteArray.Companion.fromUShort(command: Int): DataByteArray {
 class DeviceDetailsViewModel(
   savedStateHandle: SavedStateHandle,
   private val devicesRepository: DevicesRepository,
-  private val bleRepository: BleRepository
+  private val bleRepository: BleRepository,
+  chargingSessionRepository: ChargingSessionRepository,
 ) : ViewModel() {
+
+  private val cdrRecordIngest = CdrRecordIngest(chargingSessionRepository)
 
   private var onlyGetMumberofRecords: Boolean = true
 
@@ -258,6 +267,12 @@ class DeviceDetailsViewModel(
 
   /** Remaining CDR Records to read */
   private var remainingCDRRecords: Int = 0
+
+  /** Job collecting CDR remaining-count notifications during Read Remaining Records. */
+  private var cdrStatusNotificationsJob: Job? = null
+
+  /** True when CDR ingest failed; the charger was not acknowledged for that record. */
+  private var cdrIngestAborted: Boolean = false
 
   /** Remaining CCDT Records to read */
   private var remainingCCDTRecords: Int = 0
@@ -1207,11 +1222,14 @@ class DeviceDetailsViewModel(
   fun startCDRSync() {
     viewModelScope.launch {
       Log.v(TAG, "ENTRY startCDRSync()")
+      cdrIngestAborted = false
+      val dataRecordsInformation = _state.value.dataRecordsInformation.copy(error = null)
+      _state.value = _state.value.copy(dataRecordsInformation = dataRecordsInformation)
       printWriter = createRecordsOutputWriter(cdrFileName)
 
       // Start reading CDR record
       if (remainingCDRRecords > 0) {
-        nexxtenderHomeCDRStatusCharacteristic.getNotifications().onEach {
+        cdrStatusNotificationsJob = nexxtenderHomeCDRStatusCharacteristic.getNotifications().onEach {
           remainingCDRRecords = it.value.fromUint32LE(0).toInt()
           Log.d(TAG, "Found the following notification of changed remainingCdrRecords: $remainingCDRRecords")
           updateCDRState(remainingCDRRecords)
@@ -1240,7 +1258,34 @@ class DeviceDetailsViewModel(
   private suspend fun readCDRRecordAndAskNext() {
     val record = nexxtenderHomeCDRRecordCharacteristic.read().value
     printRecord(record, 4)
-    nexxtenderHomeCDRCommandCharacteristic.write(DataByteArray.from(CDR_COMMAND_NEXT))
+    val result = cdrRecordIngest.ingest(
+      deviceSn = gaaiDevice.sn,
+      record = record,
+      nowEpochSec = System.currentTimeMillis() / 1000,
+    ) {
+      nexxtenderHomeCDRCommandCharacteristic.write(DataByteArray.from(CDR_COMMAND_NEXT))
+    }
+    if (result == IngestResult.ParseFailed || result == IngestResult.StoreFailed) {
+      failCdrIngest(result)
+    }
+  }
+
+  private fun failCdrIngest(result: IngestResult) {
+    val message = when (result) {
+      IngestResult.ParseFailed ->
+        "Could not parse a charging session record. The record was left on the charger."
+      IngestResult.StoreFailed ->
+        "Could not save a charging session. The record was left on the charger."
+      else -> return
+    }
+    if (cdrIngestAborted) return
+    cdrIngestAborted = true
+    if (::printWriter.isInitialized) {
+      printWriter.close()
+    }
+    val dataRecordsInformation = _state.value.dataRecordsInformation.copy(error = message)
+    _state.value = _state.value.copy(dataRecordsInformation = dataRecordsInformation)
+    cdrStatusNotificationsJob?.cancel()
   }
 
   private suspend fun printRecord(record: ByteArray, timeOffset: Int) {
@@ -1555,6 +1600,11 @@ data class DataRecordsInformation(
    * The number of METRIC records still available on the charger over BLE.
    */
   val remainingMetricRecords: Int = -1,
+
+  /**
+   * Why Read Remaining Records stopped, or null when the CDR loop did not fail.
+   */
+  val error: String? = null,
 )
 
 /**

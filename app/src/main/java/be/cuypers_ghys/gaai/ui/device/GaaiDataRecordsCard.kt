@@ -12,6 +12,8 @@
 *
 * You should have received a copy of the GNU Affero General Public License along with this program.
 * If not, see <http://www.gnu.org/licenses/>.
+*
+* Modified 2026 by Johan Vandewalle: show DataRecordsInformation.error after a CDR ingest stop.
 */
 
 package be.cuypers_ghys.gaai.ui.device
@@ -215,13 +217,33 @@ internal fun GaaiDataRecordsCard(
           Spacer(Modifier.weight(1f))
         }
 
+        val recordsError = dataRecordsInformation.error
+        if (!recordsError.isNullOrEmpty()) {
+          Row(
+            modifier = modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Text(
+              text = recordsError,
+              style = MaterialTheme.typography.titleSmall,
+              color = MaterialTheme.colorScheme.error,
+            )
+          }
+        }
+
         if (recordsState == GaaiRecordsState.WAITING_FOR_COMPLETION) {
-          if ((dataRecordsInformation.remainingCDRRecords == 0)
+          val cdrSettled = dataRecordsInformation.remainingCDRRecords == 0 ||
+            !dataRecordsInformation.error.isNullOrEmpty()
+          if (cdrSettled
             && (dataRecordsInformation.remainingCCDTRecords == 0)
             && (dataRecordsInformation.remainingEventRecords == 0)
             && (dataRecordsInformation.remainingMetricRecords == 0)
           ) {
-            recordsState = GaaiRecordsState.NOTHING_TO_LOAD
+            recordsState = if (dataRecordsInformation.remainingCDRRecords == 0) {
+              GaaiRecordsState.NOTHING_TO_LOAD
+            } else {
+              GaaiRecordsState.SOMETHING_TO_LOAD
+            }
           } else {
             Row(
               modifier = modifier.fillMaxWidth(),

@@ -12,6 +12,9 @@
  *
  * You should have received a copy of the GNU Affero General Public License along with this program.
  * If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Modified 2026 by Johan Vandewalle: explain that read records are deleted from the charger
+ * and saved in the app history.
  */
 
 package be.cuypers_ghys.gaai.ui.device
@@ -55,7 +58,8 @@ fun ReadRemainingRecordsConfirmationDialog(
     },
     text = {
       Text(
-        "If you do, Nexxtmove can no longer read them!",
+        "Read records are deleted from the charger and saved in the app history. " +
+          "If you do, Nexxtmove can no longer read them!",
         fontSize = 16.sp
       )
     },
