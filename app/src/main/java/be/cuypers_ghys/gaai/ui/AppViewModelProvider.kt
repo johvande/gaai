@@ -12,6 +12,8 @@
  *
  * You should have received a copy of the GNU Affero General Public License along with this program.
  * If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Modified 2026 by Johan Vandewalle: inject ChargingSessionRepository into DeviceDetailsViewModel.
  */
 
 package be.cuypers_ghys.gaai.ui
@@ -50,7 +52,8 @@ object AppViewModelProvider {
       DeviceDetailsViewModel(
         this.createSavedStateHandle(),
         gaaiApplication().container.devicesRepository,
-        gaaiApplication().container.bleRepository
+        gaaiApplication().container.bleRepository,
+        gaaiApplication().container.chargingSessionRepository,
       )
     }
 
