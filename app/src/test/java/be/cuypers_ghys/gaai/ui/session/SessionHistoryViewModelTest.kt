@@ -21,16 +21,20 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import be.cuypers_ghys.gaai.data.ChargingSession
 import be.cuypers_ghys.gaai.data.ChargingSessionRepository
+import be.cuypers_ghys.gaai.data.DEFAULT_PRICE_PER_KWH_EUR
+import be.cuypers_ghys.gaai.data.PriceSettingsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -90,6 +94,7 @@ class SessionHistoryViewModelTest {
       assertTrue(state.rows.isEmpty())
       assertEquals(0, state.sessionCount)
       assertEquals("0.00 kWh", state.totalEnergyKwh)
+      assertEquals("0.00 EUR", state.totalCostEur)
       cancelAndIgnoreRemainingEvents()
     }
   }
@@ -107,7 +112,9 @@ class SessionHistoryViewModelTest {
       assertEquals("23:43", state.rows[0].stopTime)
       assertEquals("1:30", state.rows[0].duration)
       assertEquals("12.35 kWh", state.rows[0].energyKwh)
+      assertEquals("4.55 EUR", state.rows[0].costEur)
       assertEquals("12.35 kWh", state.totalEnergyKwh)
+      assertEquals("4.55 EUR", state.totalCostEur)
       cancelAndIgnoreRemainingEvents()
     }
   }
@@ -152,9 +159,100 @@ class SessionHistoryViewModelTest {
     }
   }
 
-  private fun viewModel(repo: FakeChargingSessionRepository) = SessionHistoryViewModel(
+  @Test
+  fun changingPriceUpdatesDisplayedCosts() = runTest {
+    val sessions = FakeChargingSessionRepository()
+    val prices = FakePriceSettingsRepository()
+    viewModel(sessions, prices).uiState.test {
+      awaitItem()
+      sessions.emit(listOf(session(1, energyWh = 10_000L)))
+      val defaultRate = awaitItem()
+      assertEquals("3.69 EUR", defaultRate.rows[0].costEur)
+      assertEquals("3.69 EUR", defaultRate.totalCostEur)
+      prices.setPricePerKwhEur("0.4000")
+      val updated = awaitItem()
+      assertEquals("4.00 EUR", updated.rows[0].costEur)
+      assertEquals("4.00 EUR", updated.totalCostEur)
+      cancelAndIgnoreRemainingEvents()
+    }
+  }
+
+  @Test
+  fun headerCost_isSumOfRoundedRowCosts() = runTest {
+    val repo = FakeChargingSessionRepository()
+    viewModel(repo).uiState.test {
+      awaitItem()
+      repo.emit(
+        listOf(
+          session(1, energyWh = 13L),
+          session(2, start = 1_700_200_000L, stop = 1_700_200_100L, energyWh = 13L),
+        )
+      )
+      val state = awaitItem()
+      assertEquals(listOf("0.00 EUR", "0.00 EUR"), state.rows.map { it.costEur })
+      assertEquals("0.00 EUR", state.totalCostEur)
+      cancelAndIgnoreRemainingEvents()
+    }
+  }
+
+  @Test
+  fun priceDefaultDraftIsCregBrusselsRate() = runTest {
+    viewModel(FakeChargingSessionRepository()).priceUiState.test {
+      val state = awaitItem()
+      assertEquals("0.3688", state.draft)
+      assertEquals("0.3688", state.saved)
+      assertFalse(state.error)
+      cancelAndIgnoreRemainingEvents()
+    }
+  }
+
+  @Test
+  fun invalidPrice_setsErrorAndKeepsSavedValue() = runTest {
+    val prices = FakePriceSettingsRepository()
+    val vm = viewModel(FakeChargingSessionRepository(), prices)
+    vm.priceUiState.test {
+      awaitItem()
+      listOf("", "0", "-1", "abc", "0.36880").forEach { raw ->
+        vm.onPriceDraftChange(raw)
+        awaitItem()
+        vm.savePrice()
+        val state = awaitItem()
+        assertTrue(state.error, raw)
+        assertEquals(raw, state.draft, raw)
+        assertEquals("0.3688", state.saved, raw)
+        assertEquals("0.3688", prices.pricePerKwhEur.first(), raw)
+      }
+      cancelAndIgnoreRemainingEvents()
+    }
+  }
+
+  @Test
+  fun savePriceAcceptsCommaAndResetRestoresDefault() = runTest {
+    val vm = viewModel(FakeChargingSessionRepository())
+    vm.priceUiState.test {
+      awaitItem()
+      vm.onPriceDraftChange("0,4000")
+      awaitItem()
+      vm.savePrice()
+      val saved = awaitItem()
+      assertFalse(saved.error)
+      assertEquals("0.4000", saved.saved)
+      vm.resetPriceToDefault()
+      val reset = awaitItem()
+      assertEquals("0.3688", reset.saved)
+      assertEquals("0.3688", reset.draft)
+      assertFalse(reset.error)
+      cancelAndIgnoreRemainingEvents()
+    }
+  }
+
+  private fun viewModel(
+    repo: FakeChargingSessionRepository,
+    prices: FakePriceSettingsRepository = FakePriceSettingsRepository(),
+  ) = SessionHistoryViewModel(
     SavedStateHandle(mapOf(SessionHistoryDestination.DEVICE_SN_ARG to DEVICE_SN)),
     repo,
+    prices,
     locale = Locale.US,
     zoneId = ZoneOffset.UTC,
   )
@@ -176,5 +274,36 @@ private class FakeChargingSessionRepository : ChargingSessionRepository {
   override suspend fun insertIfNew(session: ChargingSession) = true.also { state.value += session }
   fun emit(sessions: List<ChargingSession>) {
     state.value = sessions
+  }
+}
+
+internal class FakePriceSettingsRepository(
+  initial: String = DEFAULT_PRICE_PER_KWH_EUR,
+) : PriceSettingsRepository {
+  private val state = MutableStateFlow(initial)
+  override val pricePerKwhEur: Flow<String> = state
+  override suspend fun setPricePerKwhEur(value: String) {
+    state.value = value
+  }
+}
+
+class PriceSettingsRepositoryTest {
+  @Test
+  fun freshStore_emitsCregBrusselsDefaultAsString() = runTest {
+    FakePriceSettingsRepository().pricePerKwhEur.test {
+      assertEquals("0.3688", awaitItem())
+      cancelAndIgnoreRemainingEvents()
+    }
+  }
+
+  @Test
+  fun setPrice_emitsStoredString() = runTest {
+    val repository = FakePriceSettingsRepository()
+    repository.pricePerKwhEur.test {
+      assertEquals("0.3688", awaitItem())
+      repository.setPricePerKwhEur("0.4000")
+      assertEquals("0.4000", awaitItem())
+      cancelAndIgnoreRemainingEvents()
+    }
   }
 }
