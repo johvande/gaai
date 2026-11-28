@@ -75,7 +75,11 @@ jobs:
 
       - name: Test and assemble debug
         if: env.SIGNING_STORE_FILE == '' || env.SIGNING_KEY_ALIAS == '' || env.SIGNING_KEY_PASSWORD == '' || env.SIGNING_STORE_PASSWORD == ''
-        run: ./gradlew testDebugUnitTest assembleDebug
+        # Job-level mapped secrets become empty strings when absent. Gradle treats
+        # getenv("") as present and fails with "Cannot convert '' to File".
+        run: |
+          unset SIGNING_STORE_FILE SIGNING_KEY_ALIAS SIGNING_KEY_PASSWORD SIGNING_STORE_PASSWORD
+          ./gradlew testDebugUnitTest assembleDebug
 
       - name: Test Summary
         uses: test-summary/action@v2
