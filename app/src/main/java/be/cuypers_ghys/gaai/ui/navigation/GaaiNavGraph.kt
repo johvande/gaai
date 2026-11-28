@@ -12,6 +12,8 @@
  *
  * You should have received a copy of the GNU Affero General Public License along with this program.
  * If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Modified 2026 by Johan Vandewalle: add SessionHistoryScreen route.
  */
 
 package be.cuypers_ghys.gaai.ui.navigation
@@ -36,6 +38,8 @@ import be.cuypers_ghys.gaai.ui.device.DeviceEntryDestination
 import be.cuypers_ghys.gaai.ui.device.DeviceEntryScreen
 import be.cuypers_ghys.gaai.ui.home.HomeDestination
 import be.cuypers_ghys.gaai.ui.home.HomeScreen
+import be.cuypers_ghys.gaai.ui.session.SessionHistoryDestination
+import be.cuypers_ghys.gaai.ui.session.SessionHistoryScreen
 
 // Tag for logging
 private const val TAG = "GaaiNavGraph"
@@ -117,6 +121,9 @@ fun GaaiNavHost(
           navController.navigate("${BadgeListDestination.route}/$it")
           Log.v(TAG, "EXIT DeviceDetailsScreen navigateToBadgeList")
         },
+        navigateToSessionHistory = {
+          navController.navigate("${SessionHistoryDestination.route}/$it")
+        },
         viewModel = viewModel
       )
       Log.v(TAG, "EXIT composable DeviceDetailsDestination")
@@ -149,6 +156,13 @@ fun GaaiNavHost(
         viewModel = viewModel
       )
       Log.v(TAG, "EXIT composable BadgeListDestination")
+    }
+
+    composable(
+      route = SessionHistoryDestination.routeWithArgs,
+      arguments = listOf(navArgument(SessionHistoryDestination.DEVICE_SN_ARG) { type = NavType.StringType })
+    ) {
+      SessionHistoryScreen(onNavigateUp = { navController.navigateUp() })
     }
     Log.v(TAG, "RETURN NavHost lambda")
   }

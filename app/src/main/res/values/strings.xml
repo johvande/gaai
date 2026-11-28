@@ -151,4 +151,7 @@
     <string name="remaining_metrics_records">Remaining Metrics Records</string>
     <string name="read_remaining_records">Read Remaining Records</string>
     <string name="wait_for_completion">Wait for completion</string>
+    <string name="session_history_title">Session history</string>
+    <string name="session_history_empty">No sessions saved yet. Use Read Remaining Records on the device screen.</string>
+    <string name="session_history_header">Sessions: %1$d · %2$s</string>
 </resources>
