@@ -13,7 +13,8 @@
  * You should have received a copy of the GNU Affero General Public License along with this program.
  * If not, see <http://www.gnu.org/licenses/>.
  *
- * Modified 2026 by Johan Vandewalle: inject ChargingSessionRepository into DeviceDetailsViewModel.
+ * Modified 2026 by Johan Vandewalle: inject ChargingSessionRepository into DeviceDetailsViewModel
+ * and register SessionHistoryViewModel.
  */
 
 package be.cuypers_ghys.gaai.ui
@@ -30,6 +31,7 @@ import be.cuypers_ghys.gaai.ui.device.DeviceDetailsViewModel
 import be.cuypers_ghys.gaai.ui.device.DeviceEntryViewModel
 import be.cuypers_ghys.gaai.ui.home.HomeViewModel
 import be.cuypers_ghys.gaai.ui.permissions.MissingPermissionsViewModel
+import be.cuypers_ghys.gaai.ui.session.SessionHistoryViewModel
 
 // Tag for logging
 @Suppress("unused")
@@ -60,6 +62,13 @@ object AppViewModelProvider {
     // Initializer for HomeViewModel
     initializer {
       HomeViewModel(gaaiApplication().container.devicesRepository, gaaiApplication().container.bleRepository)
+    }
+
+    initializer {
+      SessionHistoryViewModel(
+        this.createSavedStateHandle(),
+        gaaiApplication().container.chargingSessionRepository,
+      )
     }
 
     // Initializer for MissingPermissionsViewModel

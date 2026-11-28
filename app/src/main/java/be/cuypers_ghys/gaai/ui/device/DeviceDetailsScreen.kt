@@ -12,6 +12,8 @@
  *
  * You should have received a copy of the GNU Affero General Public License along with this program.
  * If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Modified 2026 by Johan Vandewalle: add Session history top bar action.
  */
 
 package be.cuypers_ghys.gaai.ui.device
@@ -32,10 +34,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -107,6 +112,7 @@ fun DeviceDetailsScreen(
   // TODO: remove unused navigateBack? What is difference with onNavigateUp? Is correct one used?
   onNavigateUp: () -> Unit,
   navigateToBadgeList: (Int) -> Unit,
+  navigateToSessionHistory: (String) -> Unit,
   canNavigateUp: Boolean = true,
   viewModel: DeviceDetailsViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
@@ -134,6 +140,7 @@ fun DeviceDetailsScreen(
       onTimeSync = viewModel::syncTime,
       onLoaderOperation = viewModel::sendLoaderOperation,
       navigateToBadgeList = { navigateToBadgeList(deviceId) },
+      navigateToSessionHistory = { device?.sn?.let(navigateToSessionHistory) },
       onRecordsSync = viewModel::startRecordsSync
     )
   }
@@ -194,7 +201,8 @@ fun DeviceDetailsScreenNoViewModel(
   onLoaderOperation: (Int) -> Unit,
   onRecordsSync: (Uri) -> Unit,
   modifier: Modifier = Modifier,
-  canNavigateUp: Boolean = true
+  canNavigateUp: Boolean = true,
+  navigateToSessionHistory: () -> Unit = {},
 ) {
   Log.v(TAG, "ENTRY DeviceDetailsScreenNoViewModel()")
   rememberCoroutineScope()
@@ -203,7 +211,15 @@ fun DeviceDetailsScreenNoViewModel(
       GaaiTopAppBar(
         title = stringResource(DeviceDetailsDestination.titleRes),
         canNavigateUp = canNavigateUp,
-        navigateUp = navigateUp
+        navigateUp = navigateUp,
+        actions = {
+          IconButton(onClick = navigateToSessionHistory, enabled = device != null) {
+            Icon(
+              imageVector = Icons.Filled.History,
+              contentDescription = stringResource(R.string.session_history_title)
+            )
+          }
+        }
       )
     }
   ) { innerPadding ->
