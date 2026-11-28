@@ -80,10 +80,13 @@ fun SessionHistoryScreen(
           text = stringResource(R.string.session_history_empty),
           textAlign = TextAlign.Center,
           style = MaterialTheme.typography.titleLarge,
-          modifier = Modifier.padding(16.dp),
+          modifier = Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .padding(16.dp),
         )
       } else {
-        LazyColumn(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
           items(uiState.rows, key = { it.id }) { row ->
             Card(
               modifier = Modifier.padding(8.dp).fillMaxWidth(),
