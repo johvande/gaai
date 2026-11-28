@@ -24,6 +24,7 @@ import be.cuypers_ghys.gaai.data.ChargingSession
 import be.cuypers_ghys.gaai.data.ChargingSessionRepository
 import be.cuypers_ghys.gaai.data.DEFAULT_PRICE_PER_KWH_EUR
 import be.cuypers_ghys.gaai.data.PriceSettingsRepository
+import be.cuypers_ghys.gaai.data.SessionCsvWriter
 import be.cuypers_ghys.gaai.data.formatCostEur
 import be.cuypers_ghys.gaai.data.parsePricePerKwhEur
 import be.cuypers_ghys.gaai.data.sessionCostEur
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -80,7 +82,7 @@ fun formatSessionTime(epochSec: Long, zoneId: ZoneId): String =
 
 class SessionHistoryViewModel(
   savedStateHandle: SavedStateHandle,
-  repository: ChargingSessionRepository,
+  private val repository: ChargingSessionRepository,
   private val priceSettingsRepository: PriceSettingsRepository,
   locale: Locale = Locale.getDefault(),
   zoneId: ZoneId = ZoneId.systemDefault(),
@@ -126,6 +128,13 @@ class SessionHistoryViewModel(
 
   fun resetPriceToDefault() {
     viewModelScope.launch { priceSettingsRepository.setPricePerKwhEur(DEFAULT_PRICE_PER_KWH_EUR) }
+  }
+
+  suspend fun writeCsv(out: Appendable, exportZoneId: ZoneId = ZoneId.systemDefault()): Int {
+    val price = parsePricePerKwhEur(priceSettingsRepository.pricePerKwhEur.first()) ?: defaultPrice
+    val sessions = repository.observeAll().first().filter { it.deviceSn == deviceSn }
+    SessionCsvWriter.write(out, sessions, price, exportZoneId)
+    return sessions.size
   }
 }
 

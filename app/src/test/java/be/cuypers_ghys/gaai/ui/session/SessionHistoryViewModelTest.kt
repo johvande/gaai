@@ -23,6 +23,7 @@ import be.cuypers_ghys.gaai.data.ChargingSession
 import be.cuypers_ghys.gaai.data.ChargingSessionRepository
 import be.cuypers_ghys.gaai.data.DEFAULT_PRICE_PER_KWH_EUR
 import be.cuypers_ghys.gaai.data.PriceSettingsRepository
+import be.cuypers_ghys.gaai.data.SessionCsvWriter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -224,6 +225,37 @@ class SessionHistoryViewModelTest {
       }
       cancelAndIgnoreRemainingEvents()
     }
+  }
+
+  @Test
+  fun writeCsv_emptyHistoryIsHeaderOnly() = runTest {
+    val out = StringBuilder()
+    val count = viewModel(FakeChargingSessionRepository()).writeCsv(out, ZoneOffset.UTC)
+    assertEquals(0, count)
+    assertEquals(SessionCsvWriter.HEADER + "\n", out.toString())
+  }
+
+  @Test
+  fun writeCsv_filtersOtherDeviceOrdersByStartAndUsesCurrentPrice() = runTest {
+    val sessions = FakeChargingSessionRepository()
+    val prices = FakePriceSettingsRepository()
+    sessions.emit(
+      listOf(
+        session(2, start = 1_700_200_000L, stop = 1_700_200_100L, energyWh = 2_000L),
+        session(3, deviceSn = "9999-00002-AA", start = 1_699_000_000L, stop = 1_699_000_100L, energyWh = 9_000L),
+        session(1, start = 1_700_000_000L, stop = 1_700_000_100L, energyWh = 1_000L),
+      )
+    )
+    prices.setPricePerKwhEur("0.4000")
+    val out = StringBuilder()
+    val count = viewModel(sessions, prices).writeCsv(out, ZoneOffset.UTC)
+    val lines = out.toString().trimEnd().split('\n')
+    assertEquals(2, count)
+    assertEquals(listOf("1700000000", "1700200000"), lines.drop(1).map { it.split(',')[1].let { utc ->
+      Instant.parse(utc).epochSecond.toString()
+    } })
+    assertFalse(out.contains("9999-00002-AA"))
+    assertEquals(listOf("0.40", "0.80"), lines.drop(1).map { it.split(',')[10] })
   }
 
   @Test
