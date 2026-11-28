@@ -135,7 +135,9 @@ internal fun sessionsToUiState(
   zoneId: ZoneId,
   pricePerKwhEur: BigDecimal,
 ): SessionHistoryUiState {
-  val rows = sessions.sortedByDescending { it.startEpochSec }.map { session ->
+  val sorted = sessions.sortedByDescending { it.startEpochSec }
+  val rowCosts = sorted.map { sessionCostEur(it.energyWh, pricePerKwhEur) }
+  val rows = sorted.zip(rowCosts) { session, cost ->
     SessionHistoryRow(
       id = session.id,
       date = formatSessionDate(session.startEpochSec, zoneId),
@@ -143,12 +145,13 @@ internal fun sessionsToUiState(
       stopTime = formatSessionTime(session.stopEpochSec, zoneId),
       duration = formatDuration(session.durationSec),
       energyKwh = formatEnergyKwh(session.energyWh, locale),
-      costEur = formatCostEur(sessionCostEur(session.energyWh, pricePerKwhEur), locale),
+      costEur = formatCostEur(cost, locale),
     )
   }
   val totalWh = sessions.sumOf { it.energyWh }
+  val totalCost = rowCosts.fold(BigDecimal.ZERO) { acc, cost -> acc.add(cost) }
   return SessionHistoryUiState(
     rows, rows.size, formatEnergyKwh(totalWh, locale),
-    formatCostEur(sessionCostEur(totalWh, pricePerKwhEur), locale),
+    formatCostEur(totalCost, locale),
   )
 }

@@ -178,6 +178,24 @@ class SessionHistoryViewModelTest {
   }
 
   @Test
+  fun headerCost_isSumOfRoundedRowCosts() = runTest {
+    val repo = FakeChargingSessionRepository()
+    viewModel(repo).uiState.test {
+      awaitItem()
+      repo.emit(
+        listOf(
+          session(1, energyWh = 13L),
+          session(2, start = 1_700_200_000L, stop = 1_700_200_100L, energyWh = 13L),
+        )
+      )
+      val state = awaitItem()
+      assertEquals(listOf("0.00 EUR", "0.00 EUR"), state.rows.map { it.costEur })
+      assertEquals("0.00 EUR", state.totalCostEur)
+      cancelAndIgnoreRemainingEvents()
+    }
+  }
+
+  @Test
   fun priceDefaultDraftIsCregBrusselsRate() = runTest {
     viewModel(FakeChargingSessionRepository()).priceUiState.test {
       val state = awaitItem()
