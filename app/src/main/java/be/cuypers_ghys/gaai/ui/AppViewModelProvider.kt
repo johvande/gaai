@@ -14,7 +14,7 @@
  * If not, see <http://www.gnu.org/licenses/>.
  *
  * Modified 2026 by Johan Vandewalle: inject ChargingSessionRepository into DeviceDetailsViewModel
- * and register SessionHistoryViewModel.
+ * and register SessionHistoryViewModel with PriceSettingsRepository.
  */
 
 package be.cuypers_ghys.gaai.ui

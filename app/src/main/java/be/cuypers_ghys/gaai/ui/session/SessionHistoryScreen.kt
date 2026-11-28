@@ -41,7 +41,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,7 +71,7 @@ fun SessionHistoryScreen(
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val priceState by viewModel.priceUiState.collectAsStateWithLifecycle()
-  var showSettings by remember { mutableStateOf(false) }
+  var showSettings by rememberSaveable { mutableStateOf(false) }
   BackHandler(showSettings) { showSettings = false }
   Scaffold(
     topBar = {
