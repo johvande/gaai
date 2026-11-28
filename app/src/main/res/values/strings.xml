@@ -153,5 +153,10 @@
     <string name="wait_for_completion">Wait for completion</string>
     <string name="session_history_title">Session history</string>
     <string name="session_history_empty">No sessions saved yet. Use Read Remaining Records on the device screen.</string>
-    <string name="session_history_header">Sessions: %1$d · %2$s</string>
+    <string name="session_history_header">Sessions: %1$d · %2$s · %3$s</string>
+    <string name="price_settings_title">Price per kWh</string>
+    <string name="price_per_kwh_label">Price per kWh (EUR)</string>
+    <string name="price_per_kwh_default_hint">Default: CREG Brussels Q4/2026 reimbursement rate. Update it each quarter.</string>
+    <string name="price_per_kwh_invalid">Enter a positive amount with at most 4 decimals.</string>
+    <string name="price_per_kwh_reset">Reset to default</string>
 </resources>

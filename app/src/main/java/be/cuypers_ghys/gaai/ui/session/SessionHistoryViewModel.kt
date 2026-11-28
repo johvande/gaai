@@ -22,10 +22,20 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import be.cuypers_ghys.gaai.data.ChargingSession
 import be.cuypers_ghys.gaai.data.ChargingSessionRepository
+import be.cuypers_ghys.gaai.data.DEFAULT_PRICE_PER_KWH_EUR
+import be.cuypers_ghys.gaai.data.PriceSettingsRepository
+import be.cuypers_ghys.gaai.data.formatCostEur
+import be.cuypers_ghys.gaai.data.parsePricePerKwhEur
+import be.cuypers_ghys.gaai.data.sessionCostEur
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.math.BigDecimal
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -38,12 +48,20 @@ data class SessionHistoryRow(
   val stopTime: String,
   val duration: String,
   val energyKwh: String,
+  val costEur: String,
 )
 
 data class SessionHistoryUiState(
   val rows: List<SessionHistoryRow> = emptyList(),
   val sessionCount: Int = 0,
   val totalEnergyKwh: String = "",
+  val totalCostEur: String = "",
+)
+
+data class PriceSettingsUiState(
+  val draft: String = DEFAULT_PRICE_PER_KWH_EUR,
+  val saved: String = DEFAULT_PRICE_PER_KWH_EUR,
+  val error: Boolean = false,
 )
 
 fun formatEnergyKwh(energyWh: Long, locale: Locale): String =
@@ -63,21 +81,59 @@ fun formatSessionTime(epochSec: Long, zoneId: ZoneId): String =
 class SessionHistoryViewModel(
   savedStateHandle: SavedStateHandle,
   repository: ChargingSessionRepository,
+  private val priceSettingsRepository: PriceSettingsRepository,
   locale: Locale = Locale.getDefault(),
   zoneId: ZoneId = ZoneId.systemDefault(),
 ) : ViewModel() {
   private val deviceSn: String =
     checkNotNull(savedStateHandle[SessionHistoryDestination.DEVICE_SN_ARG])
+  private val defaultPrice = parsePricePerKwhEur(DEFAULT_PRICE_PER_KWH_EUR)!!
+  private val _priceUiState = MutableStateFlow(PriceSettingsUiState())
+  val priceUiState = _priceUiState.asStateFlow()
 
-  val uiState: StateFlow<SessionHistoryUiState> = repository.observeAll()
-    .map { sessionsToUiState(it.filter { session -> session.deviceSn == deviceSn }, locale, zoneId) }
-    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), sessionsToUiState(emptyList(), locale, zoneId))
+  val uiState: StateFlow<SessionHistoryUiState> = combine(
+    repository.observeAll(),
+    priceSettingsRepository.pricePerKwhEur,
+  ) { sessions, priceRaw ->
+    val price = parsePricePerKwhEur(priceRaw) ?: defaultPrice
+    sessionsToUiState(sessions.filter { it.deviceSn == deviceSn }, locale, zoneId, price)
+  }.stateIn(
+    viewModelScope,
+    SharingStarted.WhileSubscribed(5_000),
+    sessionsToUiState(emptyList(), locale, zoneId, defaultPrice),
+  )
+
+  init {
+    viewModelScope.launch {
+      priceSettingsRepository.pricePerKwhEur.collect { saved ->
+        _priceUiState.update { it.copy(saved = saved, draft = saved, error = false) }
+      }
+    }
+  }
+
+  fun onPriceDraftChange(value: String) {
+    _priceUiState.update { it.copy(draft = value, error = false) }
+  }
+
+  fun savePrice() {
+    val parsed = parsePricePerKwhEur(_priceUiState.value.draft)
+    if (parsed == null) {
+      _priceUiState.update { it.copy(error = true) }
+      return
+    }
+    viewModelScope.launch { priceSettingsRepository.setPricePerKwhEur(parsed.toPlainString()) }
+  }
+
+  fun resetPriceToDefault() {
+    viewModelScope.launch { priceSettingsRepository.setPricePerKwhEur(DEFAULT_PRICE_PER_KWH_EUR) }
+  }
 }
 
 internal fun sessionsToUiState(
   sessions: List<ChargingSession>,
   locale: Locale,
   zoneId: ZoneId,
+  pricePerKwhEur: BigDecimal,
 ): SessionHistoryUiState {
   val rows = sessions.sortedByDescending { it.startEpochSec }.map { session ->
     SessionHistoryRow(
@@ -87,7 +143,12 @@ internal fun sessionsToUiState(
       stopTime = formatSessionTime(session.stopEpochSec, zoneId),
       duration = formatDuration(session.durationSec),
       energyKwh = formatEnergyKwh(session.energyWh, locale),
+      costEur = formatCostEur(sessionCostEur(session.energyWh, pricePerKwhEur), locale),
     )
   }
-  return SessionHistoryUiState(rows, rows.size, formatEnergyKwh(sessions.sumOf { it.energyWh }, locale))
+  val totalWh = sessions.sumOf { it.energyWh }
+  return SessionHistoryUiState(
+    rows, rows.size, formatEnergyKwh(totalWh, locale),
+    formatCostEur(sessionCostEur(totalWh, pricePerKwhEur), locale),
+  )
 }

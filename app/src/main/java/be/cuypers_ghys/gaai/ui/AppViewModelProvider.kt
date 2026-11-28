@@ -68,6 +68,7 @@ object AppViewModelProvider {
       SessionHistoryViewModel(
         this.createSavedStateHandle(),
         gaaiApplication().container.chargingSessionRepository,
+        gaaiApplication().container.priceSettingsRepository,
       )
     }
 

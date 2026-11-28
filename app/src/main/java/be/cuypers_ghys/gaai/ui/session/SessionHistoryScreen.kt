@@ -17,23 +17,36 @@
 
 package be.cuypers_ghys.gaai.ui.session
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,45 +70,78 @@ fun SessionHistoryScreen(
   viewModel: SessionHistoryViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+  val priceState by viewModel.priceUiState.collectAsStateWithLifecycle()
+  var showSettings by remember { mutableStateOf(false) }
+  BackHandler(showSettings) { showSettings = false }
   Scaffold(
     topBar = {
       GaaiTopAppBar(
-        title = stringResource(SessionHistoryDestination.titleRes),
+        title = stringResource(if (showSettings) R.string.price_settings_title else SessionHistoryDestination.titleRes),
         canNavigateUp = true,
-        navigateUp = onNavigateUp,
+        navigateUp = { if (showSettings) showSettings = false else onNavigateUp() },
+        actions = {
+          if (!showSettings) {
+            IconButton(onClick = { showSettings = true }) {
+              Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.price_settings_title))
+            }
+          }
+        },
       )
     }
   ) { innerPadding ->
-    Column(
-      horizontalAlignment = Alignment.CenterHorizontally,
-      modifier = Modifier.padding(innerPadding).fillMaxSize(),
-    ) {
-      Text(
-        text = stringResource(R.string.session_history_header, uiState.sessionCount, uiState.totalEnergyKwh),
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.padding(8.dp),
-      )
-      if (uiState.rows.isEmpty()) {
-        Text(
-          text = stringResource(R.string.session_history_empty),
-          textAlign = TextAlign.Center,
-          style = MaterialTheme.typography.titleLarge,
-          modifier = Modifier
-            .weight(1f)
-            .fillMaxWidth()
-            .padding(16.dp),
+    if (showSettings) {
+      Column(Modifier.padding(innerPadding).padding(16.dp).fillMaxWidth()) {
+        OutlinedTextField(
+          value = priceState.draft,
+          onValueChange = viewModel::onPriceDraftChange,
+          modifier = Modifier.fillMaxWidth(),
+          label = { Text(stringResource(R.string.price_per_kwh_label)) },
+          supportingText = {
+            Text(stringResource(if (priceState.error) R.string.price_per_kwh_invalid else R.string.price_per_kwh_default_hint))
+          },
+          isError = priceState.error,
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+          singleLine = true,
         )
-      } else {
-        LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
-          items(uiState.rows, key = { it.id }) { row ->
-            Card(
-              modifier = Modifier.padding(8.dp).fillMaxWidth(),
-              elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-            ) {
-              Column(Modifier.padding(8.dp)) {
-                Text(row.date, style = MaterialTheme.typography.titleMedium)
-                Text("${row.startTime} – ${row.stopTime}    ${row.duration}")
-                Text(row.energyKwh)
+        Button(onClick = viewModel::savePrice, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
+          Text(stringResource(R.string.save_action))
+        }
+        TextButton(onClick = viewModel::resetPriceToDefault, modifier = Modifier.fillMaxWidth()) {
+          Text(stringResource(R.string.price_per_kwh_reset))
+        }
+      }
+    } else {
+      Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.padding(innerPadding).fillMaxSize(),
+      ) {
+        Text(
+          text = stringResource(
+            R.string.session_history_header, uiState.sessionCount, uiState.totalEnergyKwh, uiState.totalCostEur,
+          ),
+          style = MaterialTheme.typography.titleMedium,
+          modifier = Modifier.padding(8.dp),
+        )
+        if (uiState.rows.isEmpty()) {
+          Text(
+            text = stringResource(R.string.session_history_empty),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.weight(1f).fillMaxWidth().padding(16.dp),
+          )
+        } else {
+          LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            items(uiState.rows, key = { it.id }) { row ->
+              Card(
+                modifier = Modifier.padding(8.dp).fillMaxWidth(),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+              ) {
+                Column(Modifier.padding(8.dp)) {
+                  Text(row.date, style = MaterialTheme.typography.titleMedium)
+                  Text("${row.startTime} – ${row.stopTime}    ${row.duration}")
+                  Text(row.energyKwh)
+                  Text(row.costEur)
+                }
               }
             }
           }
