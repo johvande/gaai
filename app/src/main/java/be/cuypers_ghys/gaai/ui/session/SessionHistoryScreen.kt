@@ -18,6 +18,8 @@
 package be.cuypers_ghys.gaai.ui.session
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +28,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -36,15 +39,20 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -52,9 +60,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import be.cuypers_ghys.gaai.R
+import be.cuypers_ghys.gaai.data.SessionCsvWriter
 import be.cuypers_ghys.gaai.ui.AppViewModelProvider
 import be.cuypers_ghys.gaai.ui.GaaiTopAppBar
 import be.cuypers_ghys.gaai.ui.navigation.NavigationDestination
+import kotlinx.coroutines.launch
+import java.time.ZonedDateTime
 
 object SessionHistoryDestination : NavigationDestination {
   override val route = "session_history"
@@ -72,8 +83,25 @@ fun SessionHistoryScreen(
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val priceState by viewModel.priceUiState.collectAsStateWithLifecycle()
   var showSettings by rememberSaveable { mutableStateOf(false) }
+  val snackbarHostState = remember { SnackbarHostState() }
+  val scope = rememberCoroutineScope()
+  val context = LocalContext.current
+  val emptyExportMessage = stringResource(R.string.session_history_export_empty)
+  val failedExportMessage = stringResource(R.string.session_history_export_failed)
+  val createCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+    if (uri == null) return@rememberLauncherForActivityResult
+    scope.launch {
+      when (val result = viewModel.exportCsv { context.contentResolver.openOutputStream(uri) }) {
+        is CsvExportResult.Failed -> snackbarHostState.showSnackbar(failedExportMessage)
+        is CsvExportResult.Written -> if (result.sessionCount == 0) {
+          snackbarHostState.showSnackbar(emptyExportMessage)
+        }
+      }
+    }
+  }
   BackHandler(showSettings) { showSettings = false }
   Scaffold(
+    snackbarHost = { SnackbarHost(snackbarHostState) },
     topBar = {
       GaaiTopAppBar(
         title = stringResource(if (showSettings) R.string.price_settings_title else SessionHistoryDestination.titleRes),
@@ -81,6 +109,9 @@ fun SessionHistoryScreen(
         navigateUp = { if (showSettings) showSettings = false else onNavigateUp() },
         actions = {
           if (!showSettings) {
+            IconButton(onClick = { createCsv.launch(SessionCsvWriter.fileName(ZonedDateTime.now())) }) {
+              Icon(Icons.Filled.FileDownload, contentDescription = stringResource(R.string.session_history_export))
+            }
             IconButton(onClick = { showSettings = true }) {
               Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.price_settings_title))
             }

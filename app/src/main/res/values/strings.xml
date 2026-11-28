@@ -153,6 +153,9 @@
     <string name="wait_for_completion">Wait for completion</string>
     <string name="session_history_title">Session history</string>
     <string name="session_history_empty">No sessions saved yet. Use Read Remaining Records on the device screen.</string>
+    <string name="session_history_export">Export sessions as CSV</string>
+    <string name="session_history_export_empty">No sessions saved yet. Exported a header-only CSV.</string>
+    <string name="session_history_export_failed">Could not save the CSV file.</string>
     <string name="session_history_header">Sessions: %1$d · %2$s · %3$s</string>
     <string name="price_settings_title">Price per kWh</string>
     <string name="price_per_kwh_label">Price per kWh (EUR)</string>
