@@ -39,6 +39,9 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.OutputStream
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -236,6 +239,45 @@ class SessionHistoryViewModelTest {
   }
 
   @Test
+  fun exportCsv_nullStreamIsFailure() = runTest {
+    assertEquals(CsvExportResult.Failed, viewModel(FakeChargingSessionRepository()).exportCsv { null })
+  }
+
+  @Test
+  fun exportCsv_openStreamIoExceptionIsFailure() = runTest {
+    assertEquals(
+      CsvExportResult.Failed,
+      viewModel(FakeChargingSessionRepository()).exportCsv { throw IOException("denied") },
+    )
+  }
+
+  @Test
+  fun exportCsv_writeIoExceptionIsFailure() = runTest {
+    val stream = object : OutputStream() {
+      override fun write(b: Int) = throw IOException("full")
+      override fun write(b: ByteArray, off: Int, len: Int) = throw IOException("full")
+    }
+    assertEquals(CsvExportResult.Failed, viewModel(FakeChargingSessionRepository()).exportCsv { stream })
+  }
+
+  @Test
+  fun exportCsv_writeSecurityExceptionIsFailure() = runTest {
+    val stream = object : OutputStream() {
+      override fun write(b: Int) = throw SecurityException("revoked")
+      override fun write(b: ByteArray, off: Int, len: Int) = throw SecurityException("revoked")
+    }
+    assertEquals(CsvExportResult.Failed, viewModel(FakeChargingSessionRepository()).exportCsv { stream })
+  }
+
+  @Test
+  fun exportCsv_writesHeaderOnlyForEmptyHistory() = runTest {
+    val out = ByteArrayOutputStream()
+    val result = viewModel(FakeChargingSessionRepository()).exportCsv { out }
+    assertEquals(CsvExportResult.Written(0), result)
+    assertEquals(SessionCsvWriter.HEADER + "\n", out.toString(Charsets.UTF_8))
+  }
+
+  @Test
   fun writeCsv_filtersOtherDeviceOrdersByStartAndUsesCurrentPrice() = runTest {
     val sessions = FakeChargingSessionRepository()
     val prices = FakePriceSettingsRepository()
@@ -339,3 +381,4 @@ class PriceSettingsRepositoryTest {
     }
   }
 }
+

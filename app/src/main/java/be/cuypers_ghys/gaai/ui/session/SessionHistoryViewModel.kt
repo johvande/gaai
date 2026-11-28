@@ -28,6 +28,7 @@ import be.cuypers_ghys.gaai.data.SessionCsvWriter
 import be.cuypers_ghys.gaai.data.formatCostEur
 import be.cuypers_ghys.gaai.data.parsePricePerKwhEur
 import be.cuypers_ghys.gaai.data.sessionCostEur
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -37,6 +38,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.io.OutputStream
+import java.io.OutputStreamWriter
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.ZoneId
@@ -65,6 +70,11 @@ data class PriceSettingsUiState(
   val saved: String = DEFAULT_PRICE_PER_KWH_EUR,
   val error: Boolean = false,
 )
+
+sealed class CsvExportResult {
+  data class Written(val sessionCount: Int) : CsvExportResult()
+  data object Failed : CsvExportResult()
+}
 
 fun formatEnergyKwh(energyWh: Long, locale: Locale): String =
   String.format(locale, "%.2f kWh", energyWh / 1000.0)
@@ -135,6 +145,20 @@ class SessionHistoryViewModel(
     val sessions = repository.observeAll().first().filter { it.deviceSn == deviceSn }
     SessionCsvWriter.write(out, sessions, price, exportZoneId)
     return sessions.size
+  }
+
+  suspend fun exportCsv(
+    exportZoneId: ZoneId = ZoneId.systemDefault(),
+    openStream: () -> OutputStream?,
+  ): CsvExportResult = withContext(Dispatchers.IO) {
+    try {
+      val stream = openStream() ?: return@withContext CsvExportResult.Failed
+      CsvExportResult.Written(OutputStreamWriter(stream, Charsets.UTF_8).use { writeCsv(it, exportZoneId) })
+    } catch (_: IOException) {
+      CsvExportResult.Failed
+    } catch (_: SecurityException) {
+      CsvExportResult.Failed
+    }
   }
 }
 

@@ -65,7 +65,6 @@ import be.cuypers_ghys.gaai.ui.AppViewModelProvider
 import be.cuypers_ghys.gaai.ui.GaaiTopAppBar
 import be.cuypers_ghys.gaai.ui.navigation.NavigationDestination
 import kotlinx.coroutines.launch
-import java.io.OutputStreamWriter
 import java.time.ZonedDateTime
 
 object SessionHistoryDestination : NavigationDestination {
@@ -88,13 +87,16 @@ fun SessionHistoryScreen(
   val scope = rememberCoroutineScope()
   val context = LocalContext.current
   val emptyExportMessage = stringResource(R.string.session_history_export_empty)
+  val failedExportMessage = stringResource(R.string.session_history_export_failed)
   val createCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
     if (uri == null) return@rememberLauncherForActivityResult
     scope.launch {
-      val count = context.contentResolver.openOutputStream(uri)?.use { stream ->
-        OutputStreamWriter(stream, Charsets.UTF_8).use { writer -> viewModel.writeCsv(writer) }
-      } ?: return@launch
-      if (count == 0) snackbarHostState.showSnackbar(emptyExportMessage)
+      when (val result = viewModel.exportCsv { context.contentResolver.openOutputStream(uri) }) {
+        is CsvExportResult.Failed -> snackbarHostState.showSnackbar(failedExportMessage)
+        is CsvExportResult.Written -> if (result.sessionCount == 0) {
+          snackbarHostState.showSnackbar(emptyExportMessage)
+        }
+      }
     }
   }
   BackHandler(showSettings) { showSettings = false }
