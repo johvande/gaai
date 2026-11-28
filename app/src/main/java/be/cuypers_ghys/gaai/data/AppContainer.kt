@@ -12,6 +12,8 @@
  *
  * You should have received a copy of the GNU Affero General Public License along with this program.
  * If not, see <http://www.gnu.org/licenses/>.
+ *
+ * Modified 2026 by Johan Vandewalle: expose ChargingSessionRepository.
  */
 package be.cuypers_ghys.gaai.data
 
@@ -28,6 +30,7 @@ import no.nordicsemi.android.kotlin.ble.scanner.BleScanner
  */
 interface AppContainer {
   val devicesRepository: DevicesRepository
+  val chargingSessionRepository: ChargingSessionRepository
   val bleRepository: BleRepository
 }
 
@@ -47,6 +50,10 @@ class DefaultAppContainer(context: Context) : AppContainer {
    */
   override val devicesRepository: DevicesRepository by lazy {
     OfflineDevicesRepository(GaaiDatabase.getDatabase(context).deviceDao())
+  }
+
+  override val chargingSessionRepository: ChargingSessionRepository by lazy {
+    OfflineChargingSessionRepository(GaaiDatabase.getDatabase(context).chargingSessionDao())
   }
 
   /**
