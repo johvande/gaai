@@ -123,6 +123,17 @@ class SerialNumberParserTest {
     Assertions.assertNull(SerialNumberParser.parse("2303-00005-12-34"))
   }
 
+  @Test
+  fun parse_innerSpaces() {
+    Assertions.assertNull(SerialNumberParser.parse("2201-00 001-AB"))
+    Assertions.assertNull(SerialNumberParser.parse("2201 -00001-AB"))
+  }
+
+  @Test
+  fun parse_combinedPnSn() {
+    Assertions.assertNull(SerialNumberParser.parse("12345-A1-2201-00001-AB"))
+  }
+
   companion object {
     /**
      * Returns the test vectors.

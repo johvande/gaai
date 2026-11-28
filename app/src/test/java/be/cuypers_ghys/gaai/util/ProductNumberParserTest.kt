@@ -96,6 +96,17 @@ class ProductNumberParserTest {
     Assertions.assertNull(ProductNumberParser.parse("62111-A2-11"))
   }
 
+  @Test
+  fun parse_innerSpaces() {
+    Assertions.assertNull(ProductNumberParser.parse("12345- A1"))
+    Assertions.assertNull(ProductNumberParser.parse("123 45-A1"))
+  }
+
+  @Test
+  fun parse_combinedPnSn() {
+    Assertions.assertNull(ProductNumberParser.parse("12345-A1-2201-00001-AB"))
+  }
+
   companion object {
     /**
      * Returns the test vectors.

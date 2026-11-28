@@ -1,6 +1,7 @@
 /*
  * Project Gaai: one app to control the Nexxtender chargers.
  * Copyright © 2024-2026, Frank HJ Cuypers
+ * Modified 2026 by Johan Vandewalle: SN hint YYWW; disable PN/SN autocorrect and capitalization.
  *
  * This program is free software: you can redistribute it and/or modify it under the terms of the
  * GNU Affero General Public License as published by the Free Software Foundation,
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.viewmodel.compose.viewModel
 import be.cuypers_ghys.gaai.R
@@ -299,6 +302,10 @@ fun DeviceInputForm(
   Log.d(TAG, "ENTRY DeviceInputForm(deviceUiState=$deviceUiState)")
 
   val deviceDetails = deviceUiState.deviceDetails
+  val pnSnKeyboardOptions = KeyboardOptions(
+    autoCorrectEnabled = false,
+    capitalization = KeyboardCapitalization.Characters
+  )
   Column(
     modifier = modifier,
     verticalArrangement = Arrangement.spacedBy(dimensionResource(id = R.dimen.padding_medium))
@@ -306,7 +313,7 @@ fun DeviceInputForm(
     OutlinedTextField(
       value = deviceDetails.pn,
       onValueChange = {
-        onValueChange(deviceDetails.copy(pn = it))
+        onValueChange(deviceDetails.copy(pn = it.trim()))
       },
       label = { Text(stringResource(R.string.device_pn_req)) },
       placeholder = { Text(text = "AAAAA-RR") },
@@ -324,18 +331,19 @@ fun DeviceInputForm(
       modifier = Modifier.fillMaxWidth(),
       enabled = enabled,
       singleLine = true,
+      keyboardOptions = pnSnKeyboardOptions,
     )
     OutlinedTextField(
       value = deviceDetails.sn,
       onValueChange = {
-        onValueChange(deviceDetails.copy(sn = it))
+        onValueChange(deviceDetails.copy(sn = it.trim()))
       },
       label = { Text(stringResource(R.string.device_sn_req)) },
-      placeholder = { Text(text = "YYMM-NNNNN-UU") },
+      placeholder = { Text(text = "YYWW-NNNNN-UU") },
       isError = !deviceUiState.isSnValid,
       supportingText = {
         if (!deviceUiState.isSnValid) {
-          Text(text = "Required format: YYMM-NNNNN-UU", color = MaterialTheme.colorScheme.error)
+          Text(text = "Required format: YYWW-NNNNN-UU", color = MaterialTheme.colorScheme.error)
         }
       },
       colors = OutlinedTextFieldDefaults.colors(
@@ -345,7 +353,8 @@ fun DeviceInputForm(
       ),
       modifier = Modifier.fillMaxWidth(),
       enabled = enabled,
-      singleLine = true
+      singleLine = true,
+      keyboardOptions = pnSnKeyboardOptions,
     )
     if (enabled) {
       Text(
