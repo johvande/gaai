@@ -1,6 +1,7 @@
 /*
  * Project Gaai: one app to control the Nexxtender chargers.
  * Copyright © 2024-2026, Frank HJ Cuypers
+ * Modified 2026 by Johan Vandewalle: trim PN/SN whitespace before validation and storage.
  *
  * This program is free software: you can redistribute it and/or modify it under the terms of the
  * GNU Affero General Public License as published by the Free Software Foundation,
@@ -132,11 +133,12 @@ class DeviceEntryViewModel(private val devicesRepository: DevicesRepository, pri
     Log.d(TAG, "ENTRY updateUiState(deviceDetails=$deviceDetails)")
 
     cancelScanDevice()
-    val isSnValid = validateSn(deviceDetails)
-    val isPnValid = validatePn(deviceDetails)
+    val trimmedDetails = deviceDetails.withTrimmedPnSn()
+    val isSnValid = validateSn(trimmedDetails)
+    val isPnValid = validatePn(trimmedDetails)
     deviceUiState =
       DeviceUiState(
-        deviceDetails = deviceDetails, isSnValid = isSnValid, isPnValid = isPnValid,
+        deviceDetails = trimmedDetails, isSnValid = isSnValid, isPnValid = isPnValid,
         entryState = if (isSnValid && isPnValid) EntryState.ENTRY_VALID else EntryState.INPUTTING
       )
     Log.v(TAG, "RETURN updateUiState()")
@@ -187,7 +189,7 @@ class DeviceEntryViewModel(private val devicesRepository: DevicesRepository, pri
     Log.v(TAG, "ENTRY saveDevice()")
     if (validateInput()) {
       viewModelScope.launch(Dispatchers.IO) {
-        devicesRepository.insertDevice(deviceUiState.deviceDetails.toDevice())
+        devicesRepository.insertDevice(deviceUiState.deviceDetails.withTrimmedPnSn().toDevice())
       }
     }
     Log.v(TAG, "RETURN saveDevice()")
@@ -277,7 +279,7 @@ class DeviceEntryViewModel(private val devicesRepository: DevicesRepository, pri
   private fun validateSn(uiState: DeviceDetails = deviceUiState.deviceDetails): Boolean {
     Log.v(TAG, "ENTRY validateSn()")
     return with(uiState) {
-      SerialNumberParser.parse(sn) != null
+      SerialNumberParser.parse(sn.trim()) != null
     }
   }
 
@@ -288,7 +290,7 @@ class DeviceEntryViewModel(private val devicesRepository: DevicesRepository, pri
   private fun validatePn(uiState: DeviceDetails = deviceUiState.deviceDetails): Boolean {
     Log.v(TAG, "ENTRY validatePn()")
     return with(uiState) {
-      ProductNumberParser.parse(pn) != null
+      ProductNumberParser.parse(pn.trim()) != null
     }
   }
 
@@ -342,3 +344,8 @@ fun DeviceDetails.toDevice(): Device = Device(
   serviceDataValue = serviceDataValue,
   type = type
 )
+
+/**
+ * Returns a copy with leading and trailing whitespace removed from [pn] and [sn].
+ */
+fun DeviceDetails.withTrimmedPnSn(): DeviceDetails = copy(pn = pn.trim(), sn = sn.trim())
