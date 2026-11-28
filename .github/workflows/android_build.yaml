@@ -26,14 +26,23 @@ jobs:
 
     runs-on: ubuntu-latest
 
+    # Secrets cannot be referenced in step if: conditions. Map them to env first.
+    env:
+      SIGNING_STORE_FILE: ${{ secrets.SIGNING_STORE_FILE }}
+      SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+      SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+      SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
     steps:
       # Decodes GitHub secret ${{ secrets.SIGNING_STORE_FILE }} to the file ${{ env.keystoreFileName }}
       - name: Decode Keystore
+        if: env.SIGNING_STORE_FILE != ''
         id: decode_keystore
         uses: timheuer/base64-to-file@v2
         with:
           fileName: ${{ env.keystoreFileName }}
-          encodedString: ${{ secrets.SIGNING_STORE_FILE }}
+          encodedString: ${{ env.SIGNING_STORE_FILE }}
 
       - uses: actions/checkout@v6
         with:
@@ -55,12 +64,21 @@ jobs:
           git config core.filemode false
 
       - name: Build & bundle with Gradle
+        if: env.SIGNING_STORE_FILE != '' && env.SIGNING_KEY_ALIAS != '' && env.SIGNING_KEY_PASSWORD != '' && env.SIGNING_STORE_PASSWORD != ''
         run: ./gradlew build bundle createDebugCoverageReport
         env:
           SIGNING_STORE_FILE: ${{ steps.decode_keystore.outputs.filePath }}
-          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
-          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ env.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ env.SIGNING_KEY_PASSWORD }}
+          SIGNING_STORE_PASSWORD: ${{ env.SIGNING_STORE_PASSWORD }}
+
+      - name: Test and assemble debug
+        if: env.SIGNING_STORE_FILE == '' || env.SIGNING_KEY_ALIAS == '' || env.SIGNING_KEY_PASSWORD == '' || env.SIGNING_STORE_PASSWORD == ''
+        # Job-level mapped secrets become empty strings when absent. Gradle treats
+        # getenv("") as present and fails with "Cannot convert '' to File".
+        run: |
+          unset SIGNING_STORE_FILE SIGNING_KEY_ALIAS SIGNING_KEY_PASSWORD SIGNING_STORE_PASSWORD
+          ./gradlew testDebugUnitTest assembleDebug
 
       - name: Test Summary
         uses: test-summary/action@v2
@@ -70,6 +88,7 @@ jobs:
         if: always()
 
       - name: Upload to CodeCov
+        if: env.CODECOV_TOKEN != ''
         uses: codecov/codecov-action@v7
         with:
           fail_ci_if_error: true # optional (default = false)
@@ -77,10 +96,11 @@ jobs:
           flags: unittests # optional
           name: codecov-umbrella # optional
           verbose: true # optional (default = false)
-          token: ${{ secrets.CODECOV_TOKEN }}
+          token: ${{ env.CODECOV_TOKEN }}
 
       # Based on how [Round-Sync](https://github.com/newhinton/Round-Sync) did it
       - name: Check release build variant for non-FOSS libraries
+        if: env.SIGNING_STORE_FILE != '' && env.SIGNING_KEY_ALIAS != '' && env.SIGNING_KEY_PASSWORD != '' && env.SIGNING_STORE_PASSWORD != ''
         run: |
           wget https://github.com/iBotPeaches/Apktool/releases/download/v$apktoolVersion/apktool_$apktoolVersion.jar
           wget https://raw.githubusercontent.com/iBotPeaches/Apktool/refs/heads/main/scripts/linux/apktool
@@ -98,6 +118,7 @@ jobs:
 
       # Upload release build variant apk
       - name: Upload APK release variant
+        if: env.SIGNING_STORE_FILE != '' && env.SIGNING_KEY_ALIAS != '' && env.SIGNING_KEY_PASSWORD != '' && env.SIGNING_STORE_PASSWORD != ''
         uses: actions/upload-artifact@v7
         with:
           name: Gaai APK(s) release generated
@@ -105,6 +126,7 @@ jobs:
 
       # Upload firebase build variant apk
       - name: Upload APK firebase variant
+        if: env.SIGNING_STORE_FILE != '' && env.SIGNING_KEY_ALIAS != '' && env.SIGNING_KEY_PASSWORD != '' && env.SIGNING_STORE_PASSWORD != ''
         uses: actions/upload-artifact@v7
         with:
           name: Gaai APK(s) firebase generated
@@ -112,6 +134,7 @@ jobs:
 
       # Upload release build variant aab
       - name: Upload AAB release variant
+        if: env.SIGNING_STORE_FILE != '' && env.SIGNING_KEY_ALIAS != '' && env.SIGNING_KEY_PASSWORD != '' && env.SIGNING_STORE_PASSWORD != ''
         uses: actions/upload-artifact@v7
         with:
           name: Gaai AAB(s) release generated
@@ -119,6 +142,7 @@ jobs:
 
       # Upload firebase build variant aab
       - name: Upload AAB firebase variant
+        if: env.SIGNING_STORE_FILE != '' && env.SIGNING_KEY_ALIAS != '' && env.SIGNING_KEY_PASSWORD != '' && env.SIGNING_STORE_PASSWORD != ''
         uses: actions/upload-artifact@v7
         with:
           name: Gaai AAB(s) firebase generated
